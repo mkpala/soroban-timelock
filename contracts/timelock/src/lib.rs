@@ -316,4 +316,20 @@ mod test {
             Err(Ok(Error::InvalidThreshold))
         );
     }
+
+    #[test]
+    fn init_rejects_invalid_delay_exceeding_max() {
+        let env = Env::default();
+        env.mock_all_auths();
+        let contract_id = env.register(TimelockContract, ());
+        let client = TimelockContractClient::new(&env, &contract_id);
+        let o1 = Address::generate(&env);
+        let owners = vec![&env, o1];
+
+        assert_eq!(
+            client.try_init(&owners, &1, &(MAX_MIN_DELAY_SECONDS + 1)),
+            Err(Ok(Error::InvalidDelay))
+        );
+        client.init(&owners, &1, &MAX_MIN_DELAY_SECONDS);
+    }
 }
