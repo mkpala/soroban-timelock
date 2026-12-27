@@ -40,10 +40,15 @@ export function verifyWasmHash(
  * Builds typed Soroban ScVal arguments matching TimelockContract::propose.
  */
 export function buildTimelockProposalArgs(input: ProposalScValInput): xdr.ScVal[] {
+  const functionName = input.functionName.trim();
+  if (functionName.length === 0 || input.functionName.length > 32) {
+    throw new Error("functionName must be a non-empty string of at most 32 characters.");
+  }
+
   const args: xdr.ScVal[] = [
     new Address(input.proposer).toScVal(),
     new Address(input.target).toScVal(),
-    xdr.ScVal.scvSymbol(input.functionName),
+    xdr.ScVal.scvSymbol(functionName),
     nativeToScVal(BigInt(input.eta), { type: "u64" }),
   ];
 

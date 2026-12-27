@@ -26,6 +26,27 @@ test("buildTimelockProposalArgs encodes typed ScVal args", () => {
   assert.equal(args[4]?.switch().name, "scvBytes");
 });
 
+test("buildTimelockProposalArgs rejects blank or overly long functionName", () => {
+  const proposer = Keypair.random().publicKey();
+  const target = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC";
+
+  for (const functionName of ["", "   ", "a".repeat(33)]) {
+    assert.throws(
+      () => buildTimelockProposalArgs({ proposer, target, functionName, eta: 3600 }),
+      /functionName must be a non-empty string of at most 32 characters\./,
+    );
+  }
+
+  const maxLenArgs = buildTimelockProposalArgs({
+    proposer,
+    target,
+    functionName: "a".repeat(32),
+    eta: 3600,
+  });
+  assert.equal(maxLenArgs.length, 5);
+  assert.equal(maxLenArgs[2]?.switch().name, "scvSymbol");
+});
+
 test("isValidWasmBinary detects \0asm magic header", () => {
   assert.equal(isValidWasmBinary(new Uint8Array([0x00, 0x61, 0x73, 0x6d, 0x01])), true);
   assert.equal(isValidWasmBinary(new Uint8Array([0x74, 0x65, 0x78, 0x74])), false);
