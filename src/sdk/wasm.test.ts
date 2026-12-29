@@ -75,3 +75,11 @@ test("isValidWasmBinary detects \0asm magic header", () => {
   assert.equal(isValidWasmBinary(new Uint8Array([0x00, 0x61, 0x73, 0x6d, 0x01])), true);
   assert.equal(isValidWasmBinary(new Uint8Array([0x74, 0x65, 0x78, 0x74])), false);
 });
+
+test("buildTimelockProposalArgs keeps the first four args when wasmHashHex is omitted", () => {
+  const args = buildTimelockProposalArgs({ proposer: PROPOSER, target: TARGET, functionName: "set_admin", eta: 3600 });
+  assert.deepEqual(
+    args.map((a) => a.switch().name),
+    ["scvAddress", "scvAddress", "scvSymbol", "scvU64", "scvVoid"],
+  );
+});
