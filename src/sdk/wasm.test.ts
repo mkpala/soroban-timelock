@@ -38,6 +38,16 @@ test("buildTimelockProposalArgs encodes an omitted wasmHashHex as scvVoid", () =
   });
   assert.equal(args.length, 5);
   assert.equal(args[4]?.switch().name, "scvVoid");
+
+  // Passing undefined explicitly is the same as leaving it out.
+  const explicit = buildTimelockProposalArgs({
+    proposer: PROPOSER,
+    target: TARGET,
+    functionName: "set_admin",
+    eta: 3600,
+    wasmHashHex: undefined,
+  });
+  assert.equal(explicit[4]?.switch().name, "scvVoid");
 });
 
 test("buildTimelockProposalArgs rejects blank or overly long functionName", () => {
