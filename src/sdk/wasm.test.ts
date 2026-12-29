@@ -102,3 +102,14 @@ test("buildTimelockProposalArgs normalizes an uppercase or padded wasmHashHex", 
   assert.equal(args[4]?.switch().name, "scvBytes");
   assert.equal(Buffer.from(args[4]!.bytes()).toString("hex"), "ab".repeat(32));
 });
+
+test("buildTimelockProposalArgs rejects a wasmHashHex that is not a SHA-256 digest", () => {
+  // A whitespace-only hash is set but empty, so it is rejected rather than
+  // silently treated as omitted.
+  for (const wasmHashHex of ["ab".repeat(31), "zz".repeat(32), "   "]) {
+    assert.throws(
+      () => buildTimelockProposalArgs({ proposer: PROPOSER, target: TARGET, functionName: "upgrade", eta: 3600, wasmHashHex }),
+      /wasmHashHex must be a 64-character hex SHA-256 digest\./,
+    );
+  }
+});
