@@ -90,3 +90,15 @@ test("buildTimelockProposalArgs omitted wasmHashHex decodes to null, matching Op
   assert.equal(scValToNative(args[3]!), 3600n);
   assert.equal(scValToNative(args[2]!), "set_admin");
 });
+
+test("buildTimelockProposalArgs normalizes an uppercase or padded wasmHashHex", () => {
+  const args = buildTimelockProposalArgs({
+    proposer: PROPOSER,
+    target: TARGET,
+    functionName: "upgrade",
+    eta: 3600,
+    wasmHashHex: `  ${"AB".repeat(32)}\n`,
+  });
+  assert.equal(args[4]?.switch().name, "scvBytes");
+  assert.equal(Buffer.from(args[4]!.bytes()).toString("hex"), "ab".repeat(32));
+});
