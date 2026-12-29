@@ -404,5 +404,11 @@ mod test {
                 .try_propose(&t.outsider, &t.target, &upgrade, &3600, &None),
             Err(Ok(Error::NotOwner))
         );
+
+        // The rejected call used no proposal id: the next one is still 0.
+        let id = t
+            .client
+            .propose(&t.owners[0], &t.target, &upgrade, &3600, &None);
+        assert_eq!(id, 0);
     }
 }
