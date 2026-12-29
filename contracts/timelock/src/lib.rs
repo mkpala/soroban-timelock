@@ -433,4 +433,20 @@ mod test {
             Err(Ok(Error::QuorumNotMet))
         );
     }
+
+    #[test]
+    fn cancel_rejects_non_owner_and_keeps_proposal_pending() {
+        let t = setup();
+        let upgrade = Symbol::new(&t.env, "upgrade");
+        let id = t
+            .client
+            .propose(&t.owners[0], &t.target, &upgrade, &3600, &None);
+        assert_eq!(
+            t.client.try_cancel(&t.outsider, &id),
+            Err(Ok(Error::NotOwner))
+        );
+        assert_eq!(t.client.get_proposal(&id).status, ProposalStatus::Pending);
+        // An owner can still approve it afterwards.
+        assert_eq!(t.client.approve(&t.owners[1], &id), 2);
+    }
 }
