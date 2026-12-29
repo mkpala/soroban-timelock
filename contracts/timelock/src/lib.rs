@@ -257,6 +257,34 @@ mod test {
         vec, Symbol,
     };
 
+    /// A timelock with two owners, threshold 2 and a one-hour delay, plus an
+    /// address that is not an owner.
+    struct Setup {
+        env: Env,
+        client: TimelockContractClient<'static>,
+        owners: [Address; 2],
+        outsider: Address,
+        target: Address,
+    }
+
+    fn setup() -> Setup {
+        let env = Env::default();
+        env.mock_all_auths();
+        let contract_id = env.register(TimelockContract, ());
+        let client = TimelockContractClient::new(&env, &contract_id);
+        let owners = [Address::generate(&env), Address::generate(&env)];
+        client.init(&vec![&env, owners[0].clone(), owners[1].clone()], &2, &3600);
+        let outsider = Address::generate(&env);
+        let target = Address::generate(&env);
+        Setup {
+            env,
+            client,
+            owners,
+            outsider,
+            target,
+        }
+    }
+
     #[test]
     fn propose_approve_wait_execute_lifecycle() {
         let env = Env::default();
