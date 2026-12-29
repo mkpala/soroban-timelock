@@ -19,3 +19,11 @@ Every fallible method returns `Result<_, Error>`. The codes are defined in `cont
 | 8 | `InvalidStatus` | `approve`, `cancel`, `execute` | The proposal is no longer `Pending`: it was executed or cancelled |
 | 9 | `QuorumNotMet` | `execute` | The proposal has fewer than `threshold` approvals |
 | 10 | `DelayNotElapsed` | `execute` | The ledger time is still before the proposal's `eta` |
+
+A failed call surfaces the code, not the name:
+
+- In a simulation or transaction result: `HostError: Error(Contract, #5)` means `NotOwner`.
+- In Rust tests, the generated client's `try_` methods return `Err(Ok(Error::NotOwner))`.
+- From the TypeScript side, match on the `#N` in the error string and look it up in the table above.
+
+Codes are part of the contract's interface: never renumber a variant. Add new ones at the end.
