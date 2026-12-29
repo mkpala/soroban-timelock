@@ -26,6 +26,20 @@ test("buildTimelockProposalArgs encodes typed ScVal args", () => {
   assert.equal(args[4]?.switch().name, "scvBytes");
 });
 
+const PROPOSER = Keypair.random().publicKey();
+const TARGET = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC";
+
+test("buildTimelockProposalArgs encodes an omitted wasmHashHex as scvVoid", () => {
+  const args = buildTimelockProposalArgs({
+    proposer: PROPOSER,
+    target: TARGET,
+    functionName: "set_admin",
+    eta: 3600,
+  });
+  assert.equal(args.length, 5);
+  assert.equal(args[4]?.switch().name, "scvVoid");
+});
+
 test("buildTimelockProposalArgs rejects blank or overly long functionName", () => {
   const proposer = Keypair.random().publicKey();
   const target = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC";
