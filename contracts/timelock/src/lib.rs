@@ -469,4 +469,16 @@ mod test {
             Err(Ok(Error::ProposalNotFound))
         );
     }
+
+    #[test]
+    fn owner_gated_methods_require_the_callers_auth() {
+        let t = setup();
+        let upgrade = Symbol::new(&t.env, "upgrade");
+        let id = t
+            .client
+            .propose(&t.owners[0], &t.target, &upgrade, &3600, &None);
+        assert_eq!(t.env.auths()[0].0, t.owners[0]);
+        t.client.approve(&t.owners[1], &id);
+        assert_eq!(t.env.auths()[0].0, t.owners[1]);
+    }
 }
