@@ -8,6 +8,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 ### Added
 - Initial `TimelockContract` (`init`, `propose`, `approve`, `cancel`, `execute`, `get_proposal`, `get_config`) with Rust unit tests.
 - TypeScript SDK (`validateOwners`, `computeApprovalQuorum`, `checkDelayWindow`, `computeWasmHash`, `verifyWasmHash`, `buildTimelockProposalArgs`) and verification CLI.
+- SDK tests for `buildTimelockProposalArgs` without `wasmHashHex` (the fifth argument is `scvVoid`, decoding to `null`), plus hash normalization, rejection of malformed hashes, and a computed hash round trip.
 - Five-module structure, `docs/`, governance templates, CI, docs check, security/CodeQL, Dependabot, malware guard, and auto-labeler workflows.
 - Tagged release workflow (`.github/workflows/release.yml`) building `soroban_timelock.wasm`, verified npm tarball, `SHA256SUMS.txt`, and a draft GitHub Release on `v*.*.*` tags.
 
