@@ -394,4 +394,15 @@ mod test {
         );
         client.init(&owners, &1, &MAX_MIN_DELAY_SECONDS);
     }
+
+    #[test]
+    fn propose_rejects_non_owner() {
+        let t = setup();
+        let upgrade = Symbol::new(&t.env, "upgrade");
+        assert_eq!(
+            t.client
+                .try_propose(&t.outsider, &t.target, &upgrade, &3600, &None),
+            Err(Ok(Error::NotOwner))
+        );
+    }
 }
