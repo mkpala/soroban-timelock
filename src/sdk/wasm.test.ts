@@ -113,3 +113,11 @@ test("buildTimelockProposalArgs rejects a wasmHashHex that is not a SHA-256 dige
     );
   }
 });
+
+test("buildTimelockProposalArgs passes a computed WASM hash through unchanged", () => {
+  const wasm = new Uint8Array([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]);
+  const hash = computeWasmHash(wasm);
+  const args = buildTimelockProposalArgs({ proposer: PROPOSER, target: TARGET, functionName: "upgrade", eta: 3600, wasmHashHex: hash });
+  assert.equal(Buffer.from(scValToNative(args[4]!) as Uint8Array).toString("hex"), hash);
+  assert.equal(verifyWasmHash(wasm, hash).match, true);
+});
