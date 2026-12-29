@@ -423,5 +423,14 @@ mod test {
             t.client.try_approve(&t.outsider, &id),
             Err(Ok(Error::NotOwner))
         );
+
+        // The outsider's attempt is not counted towards quorum.
+        let proposal = t.client.get_proposal(&id);
+        assert_eq!(proposal.approvals, vec![&t.env, t.owners[0].clone()]);
+        t.env.ledger().with_mut(|li| li.timestamp = 3600);
+        assert_eq!(
+            t.client.try_execute(&t.owners[0], &id),
+            Err(Ok(Error::QuorumNotMet))
+        );
     }
 }
