@@ -22,6 +22,7 @@ The contract records proposals, approvals, and the time each proposal becomes ex
 
 | Threat | Mitigation | Status |
 |---|---|---|
+| An address that is not an owner proposes, approves, or cancels | `propose`, `approve`, and `cancel` return `NotOwner` (#5) before looking up the proposal, so a non-owner can neither act nor learn which ids exist, and a rejected call changes nothing. Covered by the contract unit tests | Mitigated |
 | An attacker with fewer than `threshold` keys tries to pass a proposal | `execute` requires `threshold` approvals, and `approve` rejects a second approval from the same owner | Mitigated |
 | An attacker holds `threshold` or more keys | The delay gives other owners time to notice, and any single owner can `cancel` a pending proposal | Partial: depends on monitoring and a long enough `min_delay` |
 | One compromised owner cancels every proposal | None on-chain, since `cancel` needs only one owner | Open |
