@@ -1,0 +1,127 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Release Artifacts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install dependencies and run checks
+        run: |
+          npm ci
+          npm run lint
+          npm run typecheck
+          npm test
+          cargo test --locked -p soroban-timelock
+
+      - name: Build release WASM artifact
+        run: |
+          cargo build --locked -p soroban-timelock --target wasm32-unknown-unknown --release
+          mkdir -p release-artifacts
+          cp target/wasm32-unknown-unknown/release/soroban_timelock.wasm release-artifacts/soroban_timelock.wasm
+
+      - name: Pack and verify npm tarball
+        run: |
+          TARBALL="$(npm pack --json | jq -r '.[0].filename')"
+          test -n "$TARBALL" && test -f "$TARBALL"
+          for expected in \
+            "package/package.json" \
+            "package/dist/index.js" \
+            "package/dist/index.d.ts" \
+            "package/dist/cli/index.js" \
+            "package/dist/auth/quorum.js" \
+            "package/dist/sdk/wasm.js"; do
+            tar -tzf "$TARBALL" | grep -qx "$expected"
+          done
+          VERIFY_DIR="$(mktemp -d)"
+          tar -xzf "$TARBALL" -C "$VERIFY_DIR"
+          ln -s "$PWD/node_modules" "$VERIFY_DIR/package/node_modules"
+          node "$VERIFY_DIR/package/dist/cli/index.js" --version
+          WASM_HASH="$(node "$VERIFY_DIR/package/dist/cli/index.js" hash release-artifacts/soroban_timelock.wasm)"
+          node "$VERIFY_DIR/package/dist/cli/index.js" verify release-artifacts/soroban_timelock.wasm "$WASM_HASH"
+          rm -rf "$VERIFY_DIR"
+          mv "$TARBALL" "release-artifacts/$TARBALL"
+
+      - name: Generate SHA256SUMS.txt
+        working-directory: release-artifacts
+        run: |
+          sha256sum soroban_timelock.wasm ./*.tgz | sed 's| \./| |' > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-artifacts
+          path: release-artifacts/*
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: Draft GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: release-artifacts
+          path: release-artifacts
+
+      - name: Verify artifact checksums
+        working-directory: release-artifacts
+        run: |
+          test -f soroban_timelock.wasm
+          test -f SHA256SUMS.txt
+          ls ./*.tgz >/dev/null
+          sha256sum -c SHA256SUMS.txt
+
+      - name: Create or update draft GitHub Release
+        working-directory: release-artifacts
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          CHECKSUM_NOTES="$(printf '### SHA-256 Checksums\n\n```text\n%s\n```\n' "$(cat SHA256SUMS.txt)")"
+          PRERELEASE_FLAG=()
+          if [[ "$RELEASE_TAG" == *-* ]]; then
+            PRERELEASE_FLAG=(--prerelease)
+          fi
+          if gh release view "$RELEASE_TAG" --repo "$REPO" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" soroban_timelock.wasm ./*.tgz SHA256SUMS.txt --clobber --repo "$REPO"
+          else
+            gh release create "$RELEASE_TAG" \
+              soroban_timelock.wasm ./*.tgz SHA256SUMS.txt \
+              --repo "$REPO" \
+              --draft \
+              --verify-tag \
+              --title "$RELEASE_TAG" \
+              --generate-notes \
+              --notes "$CHECKSUM_NOTES" \
+              "${PRERELEASE_FLAG[@]}"
+          fi
