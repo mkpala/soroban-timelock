@@ -37,7 +37,13 @@ export function verifyWasmHash(
 }
 
 /**
- * Builds typed Soroban ScVal arguments matching TimelockContract::propose.
+ * Builds typed Soroban ScVal arguments matching TimelockContract::propose:
+ * `[proposer, target, function_name, eta, wasm_hash]`.
+ *
+ * `wasmHashHex` is optional. When it is left out (or `undefined`) the fifth
+ * argument is `scvVoid`, which the contract reads as `Option::None`; when it is
+ * set it must be a 64-character hex digest (trimmed, any case) and is encoded
+ * as `scvBytes`.
  */
 export function buildTimelockProposalArgs(input: ProposalScValInput): xdr.ScVal[] {
   const functionName = input.functionName.trim();
