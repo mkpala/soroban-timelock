@@ -411,4 +411,17 @@ mod test {
             .propose(&t.owners[0], &t.target, &upgrade, &3600, &None);
         assert_eq!(id, 0);
     }
+
+    #[test]
+    fn approve_rejects_non_owner() {
+        let t = setup();
+        let upgrade = Symbol::new(&t.env, "upgrade");
+        let id = t
+            .client
+            .propose(&t.owners[0], &t.target, &upgrade, &3600, &None);
+        assert_eq!(
+            t.client.try_approve(&t.outsider, &id),
+            Err(Ok(Error::NotOwner))
+        );
+    }
 }
