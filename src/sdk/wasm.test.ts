@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Keypair } from "@stellar/stellar-sdk";
+import { Keypair, scValToNative } from "@stellar/stellar-sdk";
 import { buildTimelockProposalArgs, computeWasmHash, isValidWasmBinary, verifyWasmHash } from "./wasm.js";
 
 test("computeWasmHash and verifyWasmHash match SHA-256 digests", () => {
@@ -82,4 +82,11 @@ test("buildTimelockProposalArgs keeps the first four args when wasmHashHex is om
     args.map((a) => a.switch().name),
     ["scvAddress", "scvAddress", "scvSymbol", "scvU64", "scvVoid"],
   );
+});
+
+test("buildTimelockProposalArgs omitted wasmHashHex decodes to null, matching Option::None", () => {
+  const args = buildTimelockProposalArgs({ proposer: PROPOSER, target: TARGET, functionName: "set_admin", eta: 3600 });
+  assert.equal(scValToNative(args[4]!), null);
+  assert.equal(scValToNative(args[3]!), 3600n);
+  assert.equal(scValToNative(args[2]!), "set_admin");
 });
