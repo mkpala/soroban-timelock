@@ -257,6 +257,34 @@ mod test {
         vec, Symbol,
     };
 
+    /// A timelock with two owners, threshold 2 and a one-hour delay, plus an
+    /// address that is not an owner.
+    struct Setup {
+        env: Env,
+        client: TimelockContractClient<'static>,
+        owners: [Address; 2],
+        outsider: Address,
+        target: Address,
+    }
+
+    fn setup() -> Setup {
+        let env = Env::default();
+        env.mock_all_auths();
+        let contract_id = env.register(TimelockContract, ());
+        let client = TimelockContractClient::new(&env, &contract_id);
+        let owners = [Address::generate(&env), Address::generate(&env)];
+        client.init(&vec![&env, owners[0].clone(), owners[1].clone()], &2, &3600);
+        let outsider = Address::generate(&env);
+        let target = Address::generate(&env);
+        Setup {
+            env,
+            client,
+            owners,
+            outsider,
+            target,
+        }
+    }
+
     #[test]
     fn propose_approve_wait_execute_lifecycle() {
         let env = Env::default();
@@ -365,5 +393,92 @@ mod test {
             Err(Ok(Error::InvalidDelay))
         );
         client.init(&owners, &1, &MAX_MIN_DELAY_SECONDS);
+    }
+
+    #[test]
+    fn propose_rejects_non_owner() {
+        let t = setup();
+        let upgrade = Symbol::new(&t.env, "upgrade");
+        assert_eq!(
+            t.client
+                .try_propose(&t.outsider, &t.target, &upgrade, &3600, &None),
+            Err(Ok(Error::NotOwner))
+        );
+
+        // The rejected call used no proposal id: the next one is still 0.
+        let id = t
+            .client
+            .propose(&t.owners[0], &t.target, &upgrade, &3600, &None);
+        assert_eq!(id, 0);
+    }
+
+    #[test]
+    fn approve_rejects_non_owner() {
+        let t = setup();
+        let upgrade = Symbol::new(&t.env, "upgrade");
+        let id = t
+            .client
+            .propose(&t.owners[0], &t.target, &upgrade, &3600, &None);
+        assert_eq!(
+            t.client.try_approve(&t.outsider, &id),
+            Err(Ok(Error::NotOwner))
+        );
+
+        // The outsider's attempt is not counted towards quorum.
+        let proposal = t.client.get_proposal(&id);
+        assert_eq!(proposal.approvals, vec![&t.env, t.owners[0].clone()]);
+        t.env.ledger().with_mut(|li| li.timestamp = 3600);
+        assert_eq!(
+            t.client.try_execute(&t.owners[0], &id),
+            Err(Ok(Error::QuorumNotMet))
+        );
+    }
+
+    #[test]
+    fn cancel_rejects_non_owner_and_keeps_proposal_pending() {
+        let t = setup();
+        let upgrade = Symbol::new(&t.env, "upgrade");
+        let id = t
+            .client
+            .propose(&t.owners[0], &t.target, &upgrade, &3600, &None);
+        assert_eq!(
+            t.client.try_cancel(&t.outsider, &id),
+            Err(Ok(Error::NotOwner))
+        );
+        assert_eq!(t.client.get_proposal(&id).status, ProposalStatus::Pending);
+        // An owner can still approve it afterwards.
+        assert_eq!(t.client.approve(&t.owners[1], &id), 2);
+    }
+
+    #[test]
+    fn owner_check_comes_before_proposal_lookup() {
+        // A non-owner learns nothing about which proposal ids exist: they get
+        // NotOwner, not ProposalNotFound.
+        let t = setup();
+        let missing = 42;
+        assert_eq!(
+            t.client.try_approve(&t.outsider, &missing),
+            Err(Ok(Error::NotOwner))
+        );
+        assert_eq!(
+            t.client.try_cancel(&t.outsider, &missing),
+            Err(Ok(Error::NotOwner))
+        );
+        assert_eq!(
+            t.client.try_approve(&t.owners[0], &missing),
+            Err(Ok(Error::ProposalNotFound))
+        );
+    }
+
+    #[test]
+    fn owner_gated_methods_require_the_callers_auth() {
+        let t = setup();
+        let upgrade = Symbol::new(&t.env, "upgrade");
+        let id = t
+            .client
+            .propose(&t.owners[0], &t.target, &upgrade, &3600, &None);
+        assert_eq!(t.env.auths()[0].0, t.owners[0]);
+        t.client.approve(&t.owners[1], &id);
+        assert_eq!(t.env.auths()[0].0, t.owners[1]);
     }
 }
