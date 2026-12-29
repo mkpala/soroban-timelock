@@ -6,3 +6,5 @@ Checks: `npm run lint`, `npm run docs:check`, `npm run contract:format`.
 ## Tagged Releases
 
 `.github/workflows/release.yml` runs on `v*.*.*` tags, runs CI checks, builds `soroban_timelock.wasm`, packs and smoke-tests the npm tarball (`.tgz`), writes `SHA256SUMS.txt`, and creates a draft GitHub Release with all three artifacts attached.
+
+`npm run docs:check` also runs `scripts/check-error-docs.mjs`, which compares the Error table in [timelock-contract.md](timelock-contract.md#errors) with `pub enum Error` in `contracts/timelock/src/lib.rs`. A PR that adds or renames an error variant must update the table.
