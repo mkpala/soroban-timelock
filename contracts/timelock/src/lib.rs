@@ -449,4 +449,24 @@ mod test {
         // An owner can still approve it afterwards.
         assert_eq!(t.client.approve(&t.owners[1], &id), 2);
     }
+
+    #[test]
+    fn owner_check_comes_before_proposal_lookup() {
+        // A non-owner learns nothing about which proposal ids exist: they get
+        // NotOwner, not ProposalNotFound.
+        let t = setup();
+        let missing = 42;
+        assert_eq!(
+            t.client.try_approve(&t.outsider, &missing),
+            Err(Ok(Error::NotOwner))
+        );
+        assert_eq!(
+            t.client.try_cancel(&t.outsider, &missing),
+            Err(Ok(Error::NotOwner))
+        );
+        assert_eq!(
+            t.client.try_approve(&t.owners[0], &missing),
+            Err(Ok(Error::ProposalNotFound))
+        );
+    }
 }
