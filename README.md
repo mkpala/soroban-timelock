@@ -51,6 +51,30 @@ node dist/cli/index.js check-delay --created 1000 --eta 5000 --min-delay 3600 --
 node dist/cli/index.js hash target/wasm32-unknown-unknown/release/soroban_timelock.wasm
 ```
 
+### GitHub Action: verify a WASM hash in CI
+
+Drop WASM verification into any workflow (for example release PRs) in one step. The job fails when the digest does not match.
+
+```yaml
+- uses: soroban-relay-labs/soroban-timelock@main   # pin a tag or commit SHA in production
+  id: wasm
+  with:
+    wasm-file: target/wasm32-unknown-unknown/release/soroban_timelock.wasm
+    expected-sha256: ${{ vars.EXPECTED_WASM_SHA256 }}
+- run: echo "verified=${{ steps.wasm.outputs.verified }} sha256=${{ steps.wasm.outputs.sha256 }}"
+```
+
+| Input | Required | Default | Description |
+|---|---|---|---|
+| `wasm-file` | yes | | Path to the compiled `.wasm` file. |
+| `expected-sha256` | yes | | Expected 64-character hex SHA-256 digest. |
+| `node-version` | no | `20` | Node.js version used to run the CLI. |
+
+| Output | Description |
+|---|---|
+| `sha256` | Computed SHA-256 digest of the WASM file. |
+| `verified` | `true` if the digest matches `expected-sha256`, otherwise `false` (the step also fails). |
+
 ---
 
 ## Modules

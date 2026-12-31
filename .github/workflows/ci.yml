@@ -40,3 +40,36 @@ jobs:
       - run: cargo clippy --locked -p soroban-timelock --all-targets
       - run: cargo test --locked -p soroban-timelock
       - run: cargo build --locked -p soroban-timelock --target wasm32-unknown-unknown --release
+
+  verify-wasm-action:
+    name: Verify WASM hash action (local composite action)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create fixture WASM and expected digest
+        id: fixture
+        run: |
+          printf '\x00asm\x01\x00\x00\x00' > fixture.wasm
+          echo "sha=$(sha256sum fixture.wasm | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Matching digest passes
+        id: ok
+        uses: ./
+        with:
+          wasm-file: fixture.wasm
+          expected-sha256: ${{ steps.fixture.outputs.sha }}
+      - name: Assert outputs for matching digest
+        run: |
+          test "${{ steps.ok.outputs.verified }}" = "true"
+          test "${{ steps.ok.outputs.sha256 }}" = "${{ steps.fixture.outputs.sha }}"
+      - name: Wrong digest fails the action
+        id: bad
+        continue-on-error: true
+        uses: ./
+        with:
+          wasm-file: fixture.wasm
+          expected-sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+      - name: Assert mismatch was rejected
+        run: |
+          test "${{ steps.bad.outcome }}" = "failure"
+          test "${{ steps.bad.outputs.verified }}" = "false"
+
